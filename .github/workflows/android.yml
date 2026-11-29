@@ -1,0 +1,185 @@
+name: Android standalone Agent APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Build region
+        required: true
+        default: cn
+        type: choice
+        options:
+          - cn
+          - global
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/android.yml'
+      - 'apps/mobile/**'
+      - 'packages/mobile-agent-runtime/**'
+      - 'packages/agent-net-native/**'
+      - 'apps/mobile/modules/cindy-agent-net/**'
+      - 'scripts/build-android-arm64-local.mjs'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-standalone-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XDT_SKIP_AGENT_BIN_INSTALL: '1'
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  RUSTUP_TOOLCHAIN: stable
+  # API 37 is available in the device SDK used for local checks but is not
+  # published in the runner's Android SDK repository yet. API 35 is sufficient
+  # for this Expo/RN compile and keeps targetSdk configuration unchanged.
+  ANDROID_API_LEVEL: '35'
+  ANDROID_BUILD_TOOLS: '35.0.0'
+  ANDROID_NDK_VERSION: '27.1.12297006'
+  ANDROID_CMAKE_VERSION: '3.22.1'
+
+jobs:
+  build:
+    name: Build and verify ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BUILD_REGION: ${{ inputs.region || 'cn' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The hygiene gate compares against the trusted PR base commit.
+          # Keep history available so that commit is present locally.
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+          cache: pnpm
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The action's legacy default includes the removed `tools` package.
+          # Install only the package that remains valid here; the pinned
+          # platform, build tools, NDK, and CMake are installed below.
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_API_LEVEL}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "ndk;${ANDROID_NDK_VERSION}" \
+            "cmake;${ANDROID_CMAKE_VERSION}"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Set up Rust for Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run focused Agent tests
+        working-directory: apps/mobile
+        run: |
+          pnpm exec vitest run \
+            src/mobile-agent/mobileAgentController.test.ts \
+            src/mobile-agent/mobileAgentStorage.test.ts \
+            src/mobile-agent/mobileAgentExpoServices.test.ts \
+            src/mobile-agent/mobileAgentCatalog.test.ts
+
+      - name: Check test hygiene
+        run: node scripts/check-test-hygiene.mjs
+
+      - name: Build ARM64 debug APK
+        run: node scripts/build-android-arm64-local.mjs --region "${BUILD_REGION}"
+
+      - name: Verify APK identity and 16 KB compatibility
+        id: verify
+        env:
+          APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          set -euo pipefail
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/${ANDROID_BUILD_TOOLS}"
+          NDK="$SDK_ROOT/ndk/${ANDROID_NDK_VERSION}"
+          LLVM_READelf="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          mkdir -p artifacts/apk-check
+          sha256sum "$APK" | tee artifacts/apk-check/apk.sha256
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK" | tee artifacts/apk-check/apksigner.txt
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | tee artifacts/apk-check/badging.txt
+          "$BUILD_TOOLS/zipalign" -c -P 16 4 "$APK" | tee artifacts/apk-check/zipalign.txt
+          unzip -l "$APK" | tee artifacts/apk-check/zip-list.txt
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libcindy_agent_net_native.so'
+          python3 - "$APK" "$LLVM_READelf" <<'PY' | tee artifacts/apk-check/elf-and-zip-16kb.txt
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          apk = Path(sys.argv[1])
+          readelf = sys.argv[2]
+          so_names = []
+          with zipfile.ZipFile(apk) as archive:
+              for info in archive.infolist():
+                  if not info.filename.endswith('.so'):
+                      continue
+                  if info.compress_type != zipfile.ZIP_STORED:
+                      raise SystemExit(f'compressed native library: {info.filename}')
+                  data_offset = info.header_offset + 30 + len(info.filename.encode()) + len(info.extra)
+                  if data_offset % 16384:
+                      raise SystemExit(f'native ZIP offset is not 16 KiB aligned: {info.filename}: {data_offset}')
+                  so_names.append(info.filename)
+                  with tempfile.NamedTemporaryFile(suffix='.so') as extracted:
+                      extracted.write(archive.read(info))
+                      extracted.flush()
+                      output = subprocess.check_output([readelf, '-lW', extracted.name], text=True)
+                  loads = []
+                  for line in output.splitlines():
+                      fields = line.split()
+                      if fields and fields[0] == 'LOAD':
+                          loads.append(int(fields[-1], 16))
+                  if not loads or min(loads) < 0x4000:
+                      raise SystemExit(f'ELF PT_LOAD alignment below 16 KiB: {info.filename}: {loads}')
+          if not so_names:
+              raise SystemExit('APK contains no native libraries')
+          print(f'PASS: {len(so_names)} native libraries have 16 KiB ELF and ZIP alignment')
+          PY
+
+      - name: Upload APK and verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cindy-${{ env.BUILD_REGION }}-android-arm64-debug
+          path: |
+            apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            artifacts/apk-check/
+          if-no-files-found: error
+          retention-days: 14

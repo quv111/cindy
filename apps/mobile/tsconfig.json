@@ -5,7 +5,8 @@
     "baseUrl": ".",
     "ignoreDeprecations": "6.0",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@cindy/mobile-agent-runtime": ["../../packages/mobile-agent-runtime/src/index.ts"]
     }
   }
 }

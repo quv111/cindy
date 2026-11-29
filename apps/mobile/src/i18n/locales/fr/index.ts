@@ -1,3 +1,4 @@
+import mobileAgent from './mobileAgent.json';
 import mcpApps from './mcpApps.json';
 import plugins from './plugins.json';
 import taskTags from './taskTags.json';
@@ -31,6 +32,7 @@ import startup from './startup.json';
 import update from './update.json';
 
 export default {
+  mobileAgent,
   mcpApps,
   plugins,
   taskTags,

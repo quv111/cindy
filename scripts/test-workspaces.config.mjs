@@ -652,6 +652,7 @@ export default {
     },
     requiredUnitWorkspace('@cindy/maker-scheduler', 'packages/maker-scheduler'),
     requiredUnitWorkspace('@cindy/maker-shared', 'packages/maker-shared'),
+    requiredUnitWorkspace('@cindy/mobile-agent-runtime', 'packages/mobile-agent-runtime'),
     requiredUnitWorkspace('@cindy/model-providers', 'packages/model-providers'),
     noCollectableWorkspace('@jackwener/opencli', 'packages/opencli-vendor',
       'Pinned production adapter sources; execution, host credentials and discovery are tested through @cindy/mcps and the browser-control-runtime.'),

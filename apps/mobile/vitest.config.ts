@@ -38,6 +38,7 @@ export default defineConfig({
       // (checkout 路径含空格时 alias 指向不存在的 %20 路径,255 个测试文件整体
       // TEST_COLLECT_FAILED);无空格路径下两者逐字节一致,CI 行为零变化。
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@cindy/mobile-agent-runtime': fileURLToPath(new URL('../../packages/mobile-agent-runtime/src/index.ts', import.meta.url)),
       'expo-application': fileURLToPath(
         new URL('./src/__tests__/expo-application.mock.ts', import.meta.url),
       ),
