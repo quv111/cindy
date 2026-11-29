@@ -88,7 +88,7 @@ apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
 ## GitHub Actions 云端构建
 
-手机无法执行本地 SDK 中的 Linux x86_64 NDK host 工具时，使用仓库工作流 `.github/workflows/android.yml`。它在 Ubuntu 24.04 上固定安装 Java 17、Node 22、Android API 37、Build Tools 37.0.0、NDK 27.1.12297006、CMake 3.22.1、Rust stable 的 `aarch64-linux-android` target 和 `cargo-ndk` 4.1.2，然后运行定向 Agent 测试、构建 `arm64-v8a` Debug APK，并上传 APK 和静态校验报告。
+手机无法执行本地 SDK 中的 Linux x86_64 NDK host 工具时，使用仓库工作流 `.github/workflows/android.yml`。它在 Ubuntu 24.04 上固定安装 Java 17、Node 22、Android API 35、Build Tools 35.0.0、NDK 27.1.12297006、CMake 3.22.1、Rust stable 的 `aarch64-linux-android` target 和 `cargo-ndk` 4.1.2，然后运行定向 Agent 测试、构建 `arm64-v8a` Debug APK，并上传 APK 和静态校验报告。API 35 仅作为云端编译平台；应用的 target SDK 和本机 API 37 构建路径不因此改变。
 
 在 GitHub 手机端打开仓库的 **Actions → Android standalone Agent APK → Run workflow**，选择 `cn` 或 `global`。构建成功后，在对应运行记录的 **Artifacts** 下载 `cindy-<region>-android-arm64-debug`。工作流只上传 Debug APK 和校验报告，不包含 API key、token 或签名私钥。
 

@@ -285,10 +285,13 @@ function preflight(env) {
   const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || path.join(os.homedir(), '.cccodroid', 'android-sdk');
   env.ANDROID_HOME = sdk;
   env.ANDROID_SDK_ROOT = sdk;
-  resolveAndroidPlatform(sdk, 37);
-  const ndk = path.join(sdk, 'ndk', '27.1.12297006');
+  const apiLevel = env.ANDROID_API_LEVEL || '37';
+  if (!/^\d+$/.test(apiLevel)) fail(`无效的 ANDROID_API_LEVEL：${apiLevel}`, 2);
+  resolveAndroidPlatform(sdk, apiLevel);
+  const ndkVersion = env.ANDROID_NDK_VERSION || '27.1.12297006';
+  const ndk = path.join(sdk, 'ndk', ndkVersion);
   if (!fs.existsSync(path.join(ndk, 'source.properties'))) {
-    fail(`缺少 NDK 27.1.12297006：${path.join(ndk, 'source.properties')}`, 2);
+    fail(`缺少 NDK ${ndkVersion}：${path.join(ndk, 'source.properties')}`, 2);
   }
   const clang = path.join(ndk, 'toolchains', 'llvm', 'prebuilt', resolveNdkHostTag(ndk), 'bin', 'clang');
   if (!fs.existsSync(clang)) {
