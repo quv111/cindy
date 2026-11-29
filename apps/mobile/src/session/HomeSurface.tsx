@@ -4510,6 +4510,11 @@ function HomeScreenContent({ active = true, width, newSessionInSystemBar = false
           setChromeMenuOpen(false);
           guardedPush('/plugins');
         }}
+        onOpenLocalAgent={Platform.OS === 'android' ? () => {
+          pendingMenuActionRef.current = null;
+          setChromeMenuOpen(false);
+          guardedPush('/mobile-agent');
+        } : undefined}
         onOpenDevices={() => {
           pendingMenuActionRef.current = null;
           setChromeMenuOpen(false);

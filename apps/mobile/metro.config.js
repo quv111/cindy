@@ -27,6 +27,7 @@ const workspaceTsSourcePackages = [
   'device-link-protocol',
   'maker-shared',
   'model-providers',
+  'mobile-agent-runtime',
   'plugin-protocol',
   'voice-input-core',
 ];
@@ -87,6 +88,9 @@ const loginFixturesStub = path.join(
 const devEndpointManifest = path.join(workspaceRoot, 'config/endpoint.dev.json');
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === '@cindy/mobile-agent-runtime') {
+    return { type: 'sourceFile', filePath: path.join(workspaceRoot, 'packages/mobile-agent-runtime/src/index.ts') };
+  }
   // Metro collects static requires even in inactive env.ts branches. This private,
   // gitignored manifest is only an input to explicitly selected CindyDev builds;
   // Global/CN must work without it and must not bundle it when it happens to exist.

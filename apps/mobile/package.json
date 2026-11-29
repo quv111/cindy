@@ -9,6 +9,7 @@
     "@cindy/auth-client": "workspace:*",
     "@cindy/device-link": "workspace:*",
     "@cindy/maker-shared": "workspace:*",
+    "@cindy/mobile-agent-runtime": "workspace:*",
     "@cindy/model-providers": "workspace:*",
     "@cindy/plugin-protocol": "workspace:*",
     "@cindy/voice-input-core": "workspace:*",
