@@ -103,7 +103,7 @@ jobs:
       - name: Run focused Agent tests
         working-directory: apps/mobile
         run: |
-          node_modules/.bin/vitest run \
+          pnpm exec vitest run \
             src/mobile-agent/mobileAgentController.test.ts \
             src/mobile-agent/mobileAgentStorage.test.ts \
             src/mobile-agent/mobileAgentExpoServices.test.ts \
