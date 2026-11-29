@@ -11,9 +11,9 @@ on:
         options:
           - cn
           - global
-  push:
+  pull_request:
     branches:
-      - feat/android-standalone-agent
+      - main
     paths:
       - '.github/workflows/android.yml'
       - 'apps/mobile/**'
